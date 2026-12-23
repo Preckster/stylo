@@ -1,0 +1,45 @@
+# This repository is a fork of Stylo
+
+This is **not the Stylo project**, and it is **not affiliated with it**. It is a
+fork of [`servo/stylo`](https://github.com/servo/stylo), kept so that the browser
+in [`preck-dev/project-sisu`](https://github.com/preck-dev/project-sisu) can use
+style features that Stylo does not yet give to Servo. If you want Stylo, use
+Stylo: <https://github.com/servo/stylo>.
+
+## Licences
+
+Stylo's licence applies here unchanged: the Mozilla Public License 2.0. Stylo's
+authors keep the credit for their work: its history is in this repository as it
+was. Our own changes are offered under the same licence.
+
+## Branches
+
+- `preck-main` is the default branch. It starts at the commit
+  `c8875e6aa6cd8b83afc1677fa6834c932b96d886` of Stylo, with our commits on top.
+- The branch only moves forward: no forced pushes and no deletion, so that every
+  commit that the browser has pinned stays reachable.
+- A newer Stylo comes in when the browser moves to a newer Servo: by a merge
+  commit, or, where Servo's Stylo has been rebased and cannot be merged, by a new
+  branch from Servo's revision with our topics cherry-picked onto it.
+
+## Rules for changes
+
+- A change reaches `preck-main` only through a pull request in this repository,
+  reviewed before it is merged with a merge commit.
+- **One topic per change.** A topic has a short name, and every commit of it
+  starts its subject with that name in square brackets. Every commit is signed
+  off (`git commit -s`).
+- Edits to Stylo's own files are kept small: no reformatting, no renaming, no
+  moving, no refactoring.
+- A commit that starts or ends a topic changes that topic's row below.
+- Nothing is opened, commented on or reacted to in any repository of the Servo
+  project from here, and nothing is offered to it, unless the owner of this
+  repository has decided so.
+- `git log --oneline c8875e6aa..preck-main` lists our changes.
+
+## Topics
+
+| Topic | What it does | Why we need it | Issue in the browser | When it can go |
+| --- | --- | --- | --- | --- |
+| `preck` | Adds this file. | So that nobody mistakes this repository for Stylo. | None. | Stays. |
+| `line-clamp` | Gives Servo the shorthand `-webkit-line-clamp`, the property `-moz-box-orient` with its alias `-webkit-box-orient`, and the computed-value adjustment that turns a clamped `-webkit-box` into `flow-root`; all three were for Gecko only. In Servo's build a `-webkit-box` also counts as an item container, so that the children of one that is not clamped are blockified as in a flex container, and `display: -webkit-box` is on by default (`layout.css.display-webkit-box.enabled`). The unprefixed `line-clamp` stays off, as in Firefox. In Servo's build `-moz-box-orient` is kept in the `Box` style struct (`servo_struct` in `longhands.toml`), so that `ComputedValues` keeps its size. | A page cuts a long headline after a number of lines only with these declarations. | preck-dev/project-sisu#664 | When Stylo parses these for Servo. |
