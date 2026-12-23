@@ -27,7 +27,7 @@
 "layout.css.display-grid-lanes.enabled" = false
 "layout.css.display-math.enabled" = false
 "layout.css.display-ruby.enabled" = false
-"layout.css.display-webkit-box.enabled" = false
+"layout.css.display-webkit-box.enabled" = true
 "layout.css.ellipse-corners.enabled" = false
 "layout.css.filter-urls.enabled" = false
 "layout.css.first-line.enabled" = false

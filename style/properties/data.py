@@ -908,8 +908,12 @@ class PropertiesData(object):
             open(os.path.join(os.path.dirname(__file__), "longhands.toml")).read()
         )
         for name, args in longhands_toml.items():
-            style_struct = self.style_struct_by_name_lower(args["struct"])
-            del args["struct"]
+            struct = args.pop("struct")
+            # Servo may keep a longhand in another struct than Gecko does.
+            servo_struct = args.pop("servo_struct", struct)
+            if engine == "servo":
+                struct = servo_struct
+            style_struct = self.style_struct_by_name_lower(struct)
 
             if "type" not in args:
                 raise TypeError(f"{name} should have a type")

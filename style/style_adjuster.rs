@@ -160,7 +160,6 @@ impl<'a, 'b: 'a> StyleAdjuster<'a, 'b> {
     /// This makes the element not be a flex container, with all that it
     /// implies, but it should be safe. It matches blink, see
     /// https://bugzilla.mozilla.org/show_bug.cgi?id=1786147#c10
-    #[cfg(feature = "gecko")]
     fn adjust_for_webkit_line_clamp(&mut self) {
         use crate::properties::longhands::_moz_box_orient::computed_value::T as BoxOrient;
         use crate::values::specified::box_::DisplayOutside;
@@ -171,9 +170,11 @@ impl<'a, 'b: 'a> StyleAdjuster<'a, 'b> {
         }
 
         let disp = *box_style.get_display();
-        if disp.inside() != DisplayInside::WebkitBox
-            || *self.style.get_xul().get__moz_box_orient() != BoxOrient::Vertical
-        {
+        #[cfg(feature = "gecko")]
+        let orient = *self.style.get_xul().get__moz_box_orient();
+        #[cfg(feature = "servo")]
+        let orient = *box_style.get__moz_box_orient();
+        if disp.inside() != DisplayInside::WebkitBox || orient != BoxOrient::Vertical {
             return;
         }
         let new_display = if disp.outside() == DisplayOutside::Block {
@@ -1095,7 +1096,6 @@ impl<'a, 'b: 'a> StyleAdjuster<'a, 'b> {
         }
         self.adjust_for_top_layer();
         self.blockify_if_necessary(layout_parent_style, element);
-        #[cfg(feature = "gecko")]
         self.adjust_for_webkit_line_clamp();
         self.adjust_for_position();
         self.adjust_for_overflow();

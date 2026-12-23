@@ -414,6 +414,9 @@ impl Display {
     pub fn is_item_container(&self) -> bool {
         match self.inside() {
             DisplayInside::Flex | DisplayInside::Grid | DisplayInside::GridLanes => true,
+            // Servo lays a `-webkit-box` out with its flex and block layout, which need the
+            // children blockified. Gecko does this in its frame construction.
+            DisplayInside::WebkitBox => cfg!(feature = "servo"),
             _ => false,
         }
     }
