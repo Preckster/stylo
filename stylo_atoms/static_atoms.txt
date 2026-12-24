@@ -98,6 +98,7 @@ img
 inline-size
 input
 inputsourceschange
+install
 invalid
 keydown
 keypress
@@ -208,6 +209,7 @@ tspan
 uncapturederror
 unhandledrejection
 unload
+updatefound
 url
 use
 video
