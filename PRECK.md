@@ -14,8 +14,9 @@ was. Our own changes are offered under the same licence.
 
 ## Branches
 
-- `preck-main` is the default branch. It starts at the commit
-  `c8875e6aa6cd8b83afc1677fa6834c932b96d886` of Stylo, with our commits on top.
+- `preck-main` is the default branch. It holds Stylo up to the commit
+  `231ee85f1069` of Stylo, with our commits on top. It started at
+  `c8875e6aa6cd8b83afc1677fa6834c932b96d886`.
 - The branch only moves forward: no forced pushes and no deletion, so that every
   commit that the browser has pinned stays reachable.
 - A newer Stylo comes in when the browser moves to a newer Servo: by a merge
@@ -35,7 +36,7 @@ was. Our own changes are offered under the same licence.
 - Nothing is opened, commented on or reacted to in any repository of the Servo
   project from here, and nothing is offered to it, unless the owner of this
   repository has decided so.
-- `git log --oneline c8875e6aa..preck-main` lists our changes.
+- `git log --oneline 231ee85f1069..preck-main` lists our changes.
 
 ## Topics
 
