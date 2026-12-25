@@ -55,7 +55,7 @@
 type = "NonNegativeNumber"
 initial = "From::from(0.)"
 struct = "xul"
-engine = "gecko"
+servo_struct = "box"
 gecko_ffi_name = "mBoxFlex"
 aliases = ["-webkit-box-flex"]
 spec = "Nonstandard (https://developer.mozilla.org/en-US/docs/Web/CSS/box-flex)"
