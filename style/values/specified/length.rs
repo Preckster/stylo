@@ -438,6 +438,18 @@ enum ViewportUnit {
     Vi,
 }
 
+/// Whether the declaration that is being parsed sets the size of the font.
+#[cfg(feature = "servo")]
+fn sets_font_size(context: &ParserContext) -> bool {
+    use crate::properties::{LonghandId, PropertyIdRef, ShorthandId};
+
+    matches!(
+        context.property_declaration_context.property_id(),
+        Some(PropertyIdRef::NonCustom(id))
+            if id == LonghandId::FontSize.into() || id == ShorthandId::Font.into()
+    )
+}
+
 /// A `<length>` without taking `calc` expressions into account
 ///
 /// <https://drafts.csswg.org/css-values/#lengths>
@@ -573,7 +585,20 @@ impl NoCalcLength {
         value: CSSFloat,
         unit: &str,
     ) -> Result<Self, ()> {
-        Self::parse_dimension_with_flags(context.parsing_mode, context.in_page_rule(), value, unit)
+        let length = Self::parse_dimension_with_flags(
+            context.parsing_mode,
+            context.in_page_rule(),
+            value,
+            unit,
+        )?;
+        // Servo resolves container units against the viewport. That is far too large
+        // for text which is meant to follow a small container, so `font-size` stays
+        // as it is without the units.
+        #[cfg(feature = "servo")]
+        if length.length_unit().is_container_relative() && sets_font_size(context) {
+            return Err(());
+        }
+        Ok(length)
     }
 
     pub(crate) fn try_op<O>(&self, other: &Self, op: O) -> Result<Self, ()>
