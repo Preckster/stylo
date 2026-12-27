@@ -72,7 +72,12 @@ impl ServoRestyleDamage {
             damage |= E::compute_layout_damage(old, new);
         }
 
-        let mut any_style_changed = !damage.is_empty();
+        // A value that no layer uses still changes the computed style, which a child can inherit
+        // and use.
+        let (old_background, new_background) = (old.get_background(), new.get_background());
+        let mut any_style_changed = !damage.is_empty()
+            || old_background.background_position_x != new_background.background_position_x
+            || old_background.background_position_y != new_background.background_position_y;
         let mut reset_only = all_inherited_style_structs_equal(old, new);
 
         let old_custom_props = old.custom_properties();
@@ -178,11 +183,31 @@ fn compute_damage(old: &ComputedValues, new: &ComputedValues) -> ServoRestyleDam
         ServoRestyleDamage::RECALCULATE_OVERFLOW
     } else if augmented_restyle_damage_rebuild_stacking_context(old, new) {
         ServoRestyleDamage::REBUILD_STACKING_CONTEXT
-    } else if restyle_damage_repaint(old, new) {
+    } else if restyle_damage_repaint(old, new) || background_position_changed(old, new) {
         ServoRestyleDamage::REPAINT
     } else {
         ServoRestyleDamage::empty()
     }
+}
+
+/// Whether the position of a background layer has changed. A background has as many layers as
+/// `background-image` has values, and values of the other lists beyond that number are not used.
+/// <https://drafts.csswg.org/css-backgrounds/#layering>
+///
+/// `restyle_damage_repaint` compares the images themselves, so only the new number is needed here.
+fn background_position_changed(old: &ComputedValues, new: &ComputedValues) -> bool {
+    let old = old.get_background();
+    let new = new.get_background();
+    if std::ptr::eq(old, new) {
+        return false;
+    }
+    let (old_x, new_x) = (&old.background_position_x.0, &new.background_position_x.0);
+    let (old_y, new_y) = (&old.background_position_y.0, &new.background_position_y.0);
+    // A list that is shorter than the number of layers is repeated.
+    (0..new.background_image.0.len()).any(|layer| {
+        old_x[layer % old_x.len()] != new_x[layer % new_x.len()]
+            || old_y[layer % old_y.len()] != new_y[layer % new_y.len()]
+    })
 }
 
 impl ComputedValues {

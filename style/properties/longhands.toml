@@ -376,7 +376,8 @@ initial_specified_value = "SpecifiedValue::initial_specified_value()"
 flags = "SCROLL_LINKED_EFFECTIVE"
 spec = "https://drafts.csswg.org/css-backgrounds-4/#propdef-background-position-x"
 vector = { animation_type = "repeatable_list" }
-servo_restyle_damage = "repaint"
+# Compared by hand in `servo/restyle_damage.rs`: only the layers that have an image count.
+servo_restyle_damage = "manual"
 affects = "paint"
 
 [background-position-y]
@@ -387,7 +388,8 @@ initial_specified_value = "SpecifiedValue::initial_specified_value()"
 flags = "SCROLL_LINKED_EFFECTIVE"
 spec = "https://drafts.csswg.org/css-backgrounds-4/#propdef-background-position-y"
 vector = { animation_type = "repeatable_list" }
-servo_restyle_damage = "repaint"
+# Compared by hand in `servo/restyle_damage.rs`, as `background-position-x`.
+servo_restyle_damage = "manual"
 affects = "paint"
 
 [background-repeat]
