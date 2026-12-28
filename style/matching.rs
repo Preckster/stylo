@@ -593,10 +593,8 @@ trait PrivateMatchMethods: TElement {
             context.shared.current_time_for_animations,
             self.as_node().owner_doc().shared_lock(),
         );
-        if declarations.is_empty() {
-            return;
-        }
-
+        // No early return for empty declarations: a style that was only cascaded again still
+        // has the rules of an animation or transition that is gone.
         let rule_tree = context.shared.stylist.rule_tree();
         let mut rule_node = style.rules().clone();
         rule_tree.replace_single_rule_at_level(
