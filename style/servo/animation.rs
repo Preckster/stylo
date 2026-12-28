@@ -1954,4 +1954,17 @@ pub fn maybe_start_animations<E>(
 
         animation_state.animations.push(new_animation);
     }
+
+    // Where two animations change a property, the one whose name is later wins, so keep the
+    // list in the order of the names. https://drafts.csswg.org/css-animations/#animation-name
+    if animation_state.animations.len() > 1 {
+        animation_state.animations.sort_by_cached_key(|animation| {
+            style
+                .animation_name_iter()
+                .enumerate()
+                .filter(|(_, name)| name.as_atom() == Some(&animation.name))
+                .map(|(i, _)| i)
+                .last()
+        });
+    }
 }
