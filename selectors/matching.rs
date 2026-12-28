@@ -622,6 +622,11 @@ fn relative_selector_match_early<E: Element>(
     element: E,
     context: &mut MatchingContext<E::Impl>,
 ) -> Option<bool> {
+    // A featureless host has other children than the same element matched from outside its shadow
+    // tree, so neither the cache nor the filter, built from the light tree, can answer for it.
+    if context.featureless() {
+        return None;
+    }
     // See if we can return a cached result.
     if let Some(cached) = context
         .selector_caches
@@ -630,13 +635,11 @@ fn relative_selector_match_early<E: Element>(
     {
         return Some(cached.matched());
     }
-    // See if we can fast-reject. The filter is built from the light tree, which says nothing
-    // about what a featureless host has in its shadow tree.
-    if !context.featureless() &&
-        context
-            .selector_caches
-            .relative_selector_filter_map
-            .fast_reject(element, selector, context.quirks_mode())
+    // See if we can fast-reject.
+    if context
+        .selector_caches
+        .relative_selector_filter_map
+        .fast_reject(element, selector, context.quirks_mode())
     {
         // Alright, add as unmatched to cache.
         context.selector_caches.relative_selector.add(
@@ -711,15 +714,17 @@ fn do_match_relative_selectors<E: Element>(
         }
 
         let matched = matches_relative_selector(relative_selector, element, context, rightmost);
-        context.selector_caches.relative_selector.add(
-            element.opaque(),
-            relative_selector,
-            if matched {
-                RelativeSelectorCachedMatch::Matched
-            } else {
-                RelativeSelectorCachedMatch::NotMatched
-            },
-        );
+        if !context.featureless() {
+            context.selector_caches.relative_selector.add(
+                element.opaque(),
+                relative_selector,
+                if matched {
+                    RelativeSelectorCachedMatch::Matched
+                } else {
+                    RelativeSelectorCachedMatch::NotMatched
+                },
+            );
+        }
         if matched {
             return true;
         }
