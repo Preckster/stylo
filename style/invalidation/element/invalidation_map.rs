@@ -403,6 +403,9 @@ pub struct AdditionalRelativeSelectorInvalidationMap {
     pub any_to_selector: AnyDependencyMap,
     /// Flag indicating if any relative selector is used.
     pub used: bool,
+    /// Flag indicating if a selector list inside a relative selector, as in `:is()` or `:not()`,
+    /// holds a sibling combinator.
+    pub sibling_combinator_in_list: bool,
     /// Flag indicating if invalidating a relative selector requires ancestor traversal.
     pub needs_ancestors_traversal: bool,
 }
@@ -421,6 +424,7 @@ impl AdditionalRelativeSelectorInvalidationMap {
             type_to_selector: LocalNameDependencyMap::default(),
             any_to_selector: SmallVec::default(),
             used: false,
+            sibling_combinator_in_list: false,
             needs_ancestors_traversal: false,
         }
     }
@@ -430,6 +434,7 @@ impl AdditionalRelativeSelectorInvalidationMap {
         self.ts_state_to_selector.clear();
         self.type_to_selector.clear();
         self.any_to_selector.clear();
+        self.sibling_combinator_in_list = false;
     }
 
     /// Shrink the capacity of hash maps if needed.
@@ -1066,6 +1071,10 @@ impl<'a, 'b, 'c> SelectorVisitor for SelectorDependencyCollector<'a, 'b, 'c> {
             .relative_inner_collector
             .is_some()
             .then(|| ThinArc::from_header_and_iter((), std::iter::once(self.dependency())));
+        if self.relative_inner_collector.is_some() {
+            self.additional_relative_selector_invalidation_map
+                .sibling_combinator_in_list |= has_sibling_combinator(list);
+        }
         for selector in list {
             // Here we cheat a bit: We can visit the rightmost compound with
             // the "outer" visitor, and it'd be fine. This reduces the amount of
@@ -1543,6 +1552,14 @@ fn on_simple_selector<C: Collector>(
     }
 }
 
+fn has_sibling_combinator(list: &[Selector<SelectorImpl>]) -> bool {
+    list.iter().any(|selector| {
+        selector
+            .iter_raw_match_order()
+            .any(|component| component.as_combinator().is_some_and(|c| c.is_sibling()))
+    })
+}
+
 impl<'a, 'b> SelectorVisitor for RelativeSelectorDependencyCollector<'a, 'b> {
     type Impl = SelectorImpl;
 
@@ -1551,6 +1568,8 @@ impl<'a, 'b> SelectorVisitor for RelativeSelectorDependencyCollector<'a, 'b> {
         _list_kind: SelectorListKind,
         list: &[Selector<SelectorImpl>],
     ) -> bool {
+        self.additional_relative_selector_invalidation_map
+            .sibling_combinator_in_list |= has_sibling_combinator(list);
         let mut next_stack = NextSelectors::new();
         let next_dependency = ThinArc::from_header_and_iter((), [self.dependency()].into_iter());
         for selector in list {
