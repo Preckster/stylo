@@ -604,7 +604,7 @@ pub struct Animation {
 
 impl Animation {
     /// Cancel this animation.
-    fn cancel(&mut self) {
+    pub fn cancel(&mut self) {
         self.canceled_after_end |= self.state == AnimationState::Finished;
         self.state = AnimationState::Canceled;
     }

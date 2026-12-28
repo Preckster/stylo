@@ -23,7 +23,11 @@ use crate::properties::ComputedValues;
 use crate::properties::longhands::display::computed_value::T as Display;
 #[cfg(feature = "servo")]
 use crate::rule_tree::RuleCascadeFlags;
+#[cfg(feature = "servo")]
+use crate::rule_tree::StrongRuleNode;
 use crate::rule_tree::{CascadeLevel, CascadeOrigin};
+#[cfg(feature = "servo")]
+use crate::selector_parser::SelectorImpl;
 use crate::selector_parser::{PseudoElement, RestyleDamage};
 use crate::style_resolver::StyleResolverForElement;
 use crate::style_resolver::{PseudoElementResolution, ResolvedElementStyles};
@@ -498,6 +502,7 @@ trait PrivateMatchMethods: TElement {
         );
 
         // If we have modified animation or transitions, we recascade style for this node.
+        let mut primary_cascaded = false;
         if style_changed {
             let rule_tree = context.shared.stylist.rule_tree();
             let primary_style = new_resolved_styles.primary_style();
@@ -535,21 +540,62 @@ trait PrivateMatchMethods: TElement {
                     PseudoElementResolution::IfApplicable,
                 )
                 .cascade_style_and_visited_with_default_parents(inputs);
+                primary_cascaded = true;
             }
         }
 
-        self.process_animations_for_pseudo(
+        // The eager pseudo-elements were cascaded from the primary style as it was before, and
+        // inherited from it. If that was cascaded again, they have to be as well.
+        SelectorImpl::each_eagerly_cascaded_pseudo_element(|pseudo| {
+            if pseudo.is_before_or_after() {
+                self.process_animations_for_pseudo(
+                    context,
+                    old_styles,
+                    new_resolved_styles,
+                    pseudo,
+                    primary_cascaded,
+                );
+            } else if primary_cascaded {
+                if let Some(style) = new_resolved_styles.pseudos.get(&pseudo).cloned() {
+                    let rules = style.rules().clone();
+                    self.cascade_pseudo_again(context, new_resolved_styles, &pseudo, &style, rules);
+                }
+            }
+        });
+    }
+
+    /// Cascades an eager pseudo-element again from the primary style, with the given rules.
+    #[cfg(feature = "servo")]
+    fn cascade_pseudo_again(
+        &self,
+        context: &mut StyleContext<Self>,
+        new_resolved_styles: &mut ResolvedElementStyles,
+        pseudo_element: &PseudoElement,
+        style: &ComputedValues,
+        rule_node: StrongRuleNode,
+    ) {
+        let inputs = CascadeInputs {
+            rules: Some(rule_node),
+            visited_rules: style.visited_rules().cloned(),
+            flags: style.flags.for_cascade_inputs(),
+            included_cascade_flags: RuleCascadeFlags::empty(),
+        };
+
+        let new_style = StyleResolverForElement::new(
+            *self,
             context,
-            old_styles,
-            new_resolved_styles,
-            PseudoElement::Before,
+            RuleInclusion::All,
+            PseudoElementResolution::IfApplicable,
+        )
+        .cascade_style_and_visited_for_pseudo_with_default_parents(
+            inputs,
+            pseudo_element,
+            &new_resolved_styles.primary,
         );
-        self.process_animations_for_pseudo(
-            context,
-            old_styles,
-            new_resolved_styles,
-            PseudoElement::After,
-        );
+
+        new_resolved_styles
+            .pseudos
+            .set(pseudo_element, new_style.0);
     }
 
     #[cfg(feature = "servo")]
@@ -559,6 +605,7 @@ trait PrivateMatchMethods: TElement {
         old_styles: &ElementStyles,
         new_resolved_styles: &mut ResolvedElementStyles,
         pseudo_element: PseudoElement,
+        primary_cascaded: bool,
     ) {
         use crate::animation::AnimationSetKey;
         use crate::dom::TDocument;
@@ -585,7 +632,7 @@ trait PrivateMatchMethods: TElement {
             Some(pseudo_element.clone()),
         );
 
-        if !self.may_have_animations() {
+        if !primary_cascaded && !self.may_have_animations() {
             return;
         }
         let declarations = context.shared.animations.get_all_declarations(
@@ -609,32 +656,17 @@ trait PrivateMatchMethods: TElement {
             declarations.animations.as_ref().map(|a| a.borrow_arc()),
             &mut rule_node,
         );
-        if rule_node == *style.rules() {
+        if !primary_cascaded && rule_node == *style.rules() {
             return;
         }
 
-        let inputs = CascadeInputs {
-            rules: Some(rule_node),
-            visited_rules: style.visited_rules().cloned(),
-            flags: style.flags.for_cascade_inputs(),
-            included_cascade_flags: RuleCascadeFlags::empty(),
-        };
-
-        let new_style = StyleResolverForElement::new(
-            *self,
+        self.cascade_pseudo_again(
             context,
-            RuleInclusion::All,
-            PseudoElementResolution::IfApplicable,
-        )
-        .cascade_style_and_visited_for_pseudo_with_default_parents(
-            inputs,
+            new_resolved_styles,
             &pseudo_element,
-            &new_resolved_styles.primary,
+            &style,
+            rule_node,
         );
-
-        new_resolved_styles
-            .pseudos
-            .set(&pseudo_element, new_style.0);
     }
 
     #[cfg(feature = "servo")]
