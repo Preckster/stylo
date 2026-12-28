@@ -977,14 +977,11 @@ impl<E: TElement> StyleSharingCache<E> {
                 return None;
             }
 
-            let target_depends_on_style_queries = inputs
-                .flags
-                .contains(ComputedValueFlags::DEPENDS_ON_CONTAINER_STYLE_QUERY);
-            let candidate_depends_on_style_queries = style
-                .flags
-                .contains(ComputedValueFlags::DEPENDS_ON_CONTAINER_STYLE_QUERY);
+            let query_flags = ComputedValueFlags::DEPENDS_ON_CONTAINER_STYLE_QUERY |
+                ComputedValueFlags::DEPENDS_ON_CONTAINER_SIZE_QUERY;
+            let target_query_flags = inputs.flags & query_flags;
 
-            if target_depends_on_style_queries != candidate_depends_on_style_queries {
+            if target_query_flags != style.flags & query_flags {
                 // If we're considering sharing across two elements, target
                 // depends on style queries and candidate doesn't, right
                 // now we can share it, but by cloning the candidate style
@@ -994,11 +991,7 @@ impl<E: TElement> StyleSharingCache<E> {
                 // can share them with the same flags, but that would
                 // overinvalidate if we already know we don't need to keep
                 // `DEPENDS_ON_CONTAINER_STYLE_QUERY`.
-                let mut new_flags = inputs.flags | style.flags;
-                new_flags.set(
-                    ComputedValueFlags::DEPENDS_ON_CONTAINER_STYLE_QUERY,
-                    target_depends_on_style_queries,
-                );
+                let new_flags = ((inputs.flags | style.flags) - query_flags) | target_query_flags;
 
                 return Some(PrimaryStyle {
                     style: data.clone_style_with_flags(new_flags),
