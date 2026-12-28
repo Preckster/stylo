@@ -624,13 +624,33 @@ trait PrivateMatchMethods: TElement {
             },
         };
 
-        let old_style = old_styles.pseudos.get(&pseudo_element).cloned();
-        self.process_animations_for_style(
-            context,
-            &old_style,
-            &style,
-            Some(pseudo_element.clone()),
-        );
+        // A pseudo-element of a `display: none` element has no box, although it keeps a style
+        // of its own. Nothing of it runs, and it starts anew when the element is shown.
+        let is_display_none = |style: &ComputedValues| style.get_display().is_none();
+        if is_display_none(new_resolved_styles.primary_style()) {
+            if self.may_have_animations() {
+                context
+                    .shared
+                    .animations
+                    .cancel_all_animations_for_key(&key);
+            }
+        } else {
+            let was_display_none = old_styles
+                .primary
+                .as_deref()
+                .is_some_and(is_display_none);
+            let old_style = old_styles
+                .pseudos
+                .get(&pseudo_element)
+                .filter(|_| !was_display_none)
+                .cloned();
+            self.process_animations_for_style(
+                context,
+                &old_style,
+                &style,
+                Some(pseudo_element.clone()),
+            );
+        }
 
         if !primary_cascaded && !self.may_have_animations() {
             return;
