@@ -1375,6 +1375,9 @@ where
         descendant_invalidations: &mut DescendantInvalidationLists<'a>,
         sibling_invalidations: &mut InvalidationVector<'a>,
     ) {
+        // The anchor found from here may be the host, which only its own shadow tree's
+        // selectors can match, as `:host`.
+        self.matching_context.current_host = host;
         match dependency.invalidation_kind() {
             DependencyInvalidationKind::FullSelector => unreachable!(),
             DependencyInvalidationKind::Normal(_) | DependencyInvalidationKind::Scope(_) => (),
@@ -1403,7 +1406,7 @@ where
             }
             return;
         }
-        let invalidation = Invalidation::new(dependency, None, None);
+        let invalidation = Invalidation::new(dependency, host, None);
         match dependency.normal_invalidation_kind() {
             NormalDependencyInvalidationKind::Descendants => {
                 // Descendant invalidations are simplified due to pseudo-elements not being available within the relative selector.
