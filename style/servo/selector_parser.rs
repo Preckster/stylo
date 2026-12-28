@@ -527,7 +527,9 @@ impl NonTSPseudoClass {
             Self::OutOfRange => ElementState::OUTOFRANGE,
             Self::PlaceholderShown => ElementState::PLACEHOLDER_SHOWN,
             Self::PopoverOpen => ElementState::POPOVER_OPEN,
-            Self::ReadOnly => ElementState::READONLY,
+            // Servo keeps only the READWRITE bit; `:read-only` is its absence, and a change of
+            // it must restyle what asks for either.
+            Self::ReadOnly => ElementState::READWRITE,
             Self::ReadWrite => ElementState::READWRITE,
             Self::Required => ElementState::REQUIRED,
             Self::Target => ElementState::URLTARGET,

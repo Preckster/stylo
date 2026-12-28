@@ -80,6 +80,12 @@ pub trait Element: Sized + Copy + Clone + Debug {
     /// Skips non-element nodes
     fn first_element_child(&self) -> Option<Self>;
 
+    /// The first element child of the shadow root that this element hosts, if any.
+    /// `:has()` looks there when it matches a featureless shadow host.
+    fn first_element_child_in_shadow_tree(&self) -> Option<Self> {
+        None
+    }
+
     fn is_html_element_in_html_document(&self) -> bool;
 
     fn has_local_name(&self, local_name: &<Self::Impl as SelectorImpl>::BorrowedLocalName) -> bool;

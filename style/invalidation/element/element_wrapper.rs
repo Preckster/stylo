@@ -262,6 +262,15 @@ where
                 );
             },
 
+            // :read-only is the absence of the READWRITE bit, which the generic
+            // snapshot_state.intersects(flag) path below cannot express.
+            #[cfg(feature = "servo")]
+            NonTSPseudoClass::ReadOnly => {
+                if let Some(state) = self.snapshot().and_then(|s| s.state()) {
+                    return !state.intersects(ElementState::READWRITE);
+                }
+            },
+
             // CustomStateSet should match against the snapshot before element
             NonTSPseudoClass::CustomState(ref state) => return self.has_custom_state(&state.0),
 
@@ -344,6 +353,11 @@ where
 
     fn first_element_child(&self) -> Option<Self> {
         let child = self.element.first_element_child()?;
+        Some(Self::new(child, self.snapshots))
+    }
+
+    fn first_element_child_in_shadow_tree(&self) -> Option<Self> {
+        let child = self.element.first_element_child_in_shadow_tree()?;
         Some(Self::new(child, self.snapshots))
     }
 
