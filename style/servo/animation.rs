@@ -718,15 +718,19 @@ impl Animation {
     /// not take into account canceling i.e. when an animation or transition is
     /// canceled due to changes in the style.
     pub fn has_ended(&self, time: f64) -> bool {
+        // `finish()` of script finishes an animation before its last iteration.
+        if self.state == AnimationState::Finished {
+            return true;
+        }
         if !self.on_last_iteration() {
             return false;
         }
 
         let progress = match self.state {
-            AnimationState::Finished => return true,
             AnimationState::Paused(progress) => progress,
             AnimationState::Running => (time - self.started_at) / self.duration,
             AnimationState::Pending | AnimationState::Canceled => return false,
+            AnimationState::Finished => unreachable!("Answered above."),
         };
 
         progress >= self.current_iteration_end_progress()
@@ -800,6 +804,13 @@ impl Animation {
         } else {
             self.started_at = old_started_at;
 
+            let iteration_limit = |state: &KeyframesIterationState| match *state {
+                KeyframesIterationState::Finite(_, max) => max,
+                KeyframesIterationState::Infinite(_) => f64::INFINITY,
+            };
+            let timing_unchanged = self.duration == old_duration &&
+                iteration_limit(&self.iteration_state) == iteration_limit(&old_iteration_state);
+
             // Don't update the iteration count, just the iteration limit.
             // TODO: see how changing the limit affects rendering in other browsers.
             // We might need to keep the iteration count even when it's infinite.
@@ -814,7 +825,8 @@ impl Animation {
             // Don't pause or restart animations that should remain finished.
             // We call mem::replace because `has_ended(...)` looks at `Animation::state`.
             let new_state = std::mem::replace(&mut self.state, Running);
-            if old_state == Finished && self.has_ended(now) {
+            // One that `finish()` of script finished has not ended by its time.
+            if old_state == Finished && (timing_unchanged || self.has_ended(now)) {
                 self.state = Finished;
             } else {
                 self.state = new_state;
@@ -1830,7 +1842,7 @@ pub fn maybe_start_animations<E>(
     E: TElement,
 {
     let style = new_style.get_ui();
-    for (i, name) in style.animation_name_iter().enumerate() {
+    'names: for (i, name) in style.animation_name_iter().enumerate() {
         let name = match name.as_atom() {
             Some(atom) => atom,
             None => continue,
@@ -1936,7 +1948,7 @@ pub fn maybe_start_animations<E>(
             if new_animation.name == existing_animation.name {
                 existing_animation
                     .update_from_other(&new_animation, context.current_time_for_animations);
-                return;
+                continue 'names;
             }
         }
 
