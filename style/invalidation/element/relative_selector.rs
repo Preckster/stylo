@@ -939,7 +939,7 @@ where
         // separately - It travels ancestor and/or earlier sibling direction.
         match invalidation.kind {
             RelativeDependencyInvalidationKind::Parent => {
-                element.parent_element().map(|e| {
+                Self::parent_element_or_host(&element).map(|e| {
                     if !Self::in_search_direction(
                         &e,
                         ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR,
@@ -950,8 +950,8 @@ where
                 });
             },
             RelativeDependencyInvalidationKind::Ancestors => {
-                let mut parent = element.parent_element();
-                while let Some(par) = parent {
+                let mut child = element;
+                while let Some(par) = Self::parent_element_or_host(&child) {
                     if !Self::in_search_direction(
                         &par,
                         ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR,
@@ -962,7 +962,11 @@ where
                         // Everything above has been handled already for this dependency.
                         return;
                     }
-                    parent = par.parent_element();
+                    if child.parent_node_is_shadow_root() {
+                        // What is above the host does not see into its shadow tree.
+                        return;
+                    }
+                    child = par;
                 }
             },
             RelativeDependencyInvalidationKind::PrevSibling => {
@@ -1037,6 +1041,17 @@ where
                 }
             },
         }
+    }
+
+    /// The parent element, or for a child of a shadow root its host: `:host:has()` looks into
+    /// the shadow tree.
+    fn parent_element_or_host(element: &E) -> Option<E> {
+        element.parent_element().or_else(|| {
+            element
+                .parent_node_is_shadow_root()
+                .then(|| element.containing_shadow_host())
+                .flatten()
+        })
     }
 
     /// Is this element in the direction of the given relative selector search path?
@@ -1211,13 +1226,14 @@ where
                 if !dependency_may_be_relevant(d, &element, false) {
                     continue;
                 }
-                if !matches_selector(
-                    &d.selector,
-                    d.selector_offset,
-                    None,
-                    element,
-                    self.matching_context(),
-                ) {
+                // The host of the style sheet's own shadow tree is featureless to it.
+                let host = self.host;
+                let featureless = host == Some(element.opaque());
+                let context = &mut self.matching_context;
+                context.current_host = host;
+                if !context.with_featureless(featureless, |context| {
+                    matches_selector(&d.selector, d.selector_offset, None, element, context)
+                }) {
                     continue;
                 }
 

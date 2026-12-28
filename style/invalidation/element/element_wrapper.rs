@@ -347,6 +347,11 @@ where
         Some(Self::new(child, self.snapshots))
     }
 
+    fn first_element_child_in_shadow_tree(&self) -> Option<Self> {
+        let child = self.element.first_element_child_in_shadow_tree()?;
+        Some(Self::new(child, self.snapshots))
+    }
+
     #[inline]
     fn is_html_element_in_html_document(&self) -> bool {
         self.element.is_html_element_in_html_document()
