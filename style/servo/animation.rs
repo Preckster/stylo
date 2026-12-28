@@ -596,9 +596,19 @@ pub struct Animation {
     /// Whether or not this animation is new and or has already been tracked
     /// by the script thread.
     pub is_new: bool,
+
+    /// Whether the animation had already ended when it was canceled. No
+    /// `animationcancel` is due then.
+    pub canceled_after_end: bool,
 }
 
 impl Animation {
+    /// Cancel this animation.
+    pub fn cancel(&mut self) {
+        self.canceled_after_end |= self.state == AnimationState::Finished;
+        self.state = AnimationState::Canceled;
+    }
+
     /// Whether or not this animation is cancelled by changes from a new style.
     fn is_cancelled_in_new_style(&self, new_style: &Arc<ComputedValues>) -> bool {
         let new_ui = new_style.get_ui();
@@ -1192,7 +1202,7 @@ impl ElementAnimationSet {
     pub fn cancel_all_animations(&mut self) {
         self.dirty = !self.animations.is_empty();
         for animation in self.animations.iter_mut() {
-            animation.state = AnimationState::Canceled;
+            animation.cancel();
         }
         self.cancel_active_transitions();
     }
@@ -1292,8 +1302,12 @@ impl ElementAnimationSet {
         E: TElement,
     {
         for animation in self.animations.iter_mut() {
-            if animation.is_cancelled_in_new_style(new_style) {
-                animation.state = AnimationState::Canceled;
+            if animation.state != AnimationState::Canceled
+                && animation.is_cancelled_in_new_style(new_style)
+            {
+                animation.cancel();
+                // The element has to be cascaded again, without the values of this animation.
+                self.dirty = true;
             }
         }
 
@@ -1904,6 +1918,7 @@ pub fn maybe_start_animations<E>(
             current_direction: initial_direction,
             number_of_animating_properties,
             is_new: true,
+            canceled_after_end: false,
         };
 
         // If we started with a negative delay, make sure we iterate the animation if
