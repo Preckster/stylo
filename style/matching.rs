@@ -626,7 +626,7 @@ trait PrivateMatchMethods: TElement {
 
         // A pseudo-element of a `display: none` element has no box, although it keeps a style
         // of its own. Nothing of it runs, and it starts anew when the element is shown.
-        let is_display_none = |style: &ComputedValues| style.get_box().clone_display().is_none();
+        let is_display_none = |style: &ComputedValues| style.get_display().is_none();
         if is_display_none(new_resolved_styles.primary_style()) {
             if self.may_have_animations() {
                 context
