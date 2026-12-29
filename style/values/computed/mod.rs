@@ -40,7 +40,7 @@ use euclid::{Point2D, Rect, Size2D, default};
 use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
 use servo_arc::Arc;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::cmp;
 use std::f32;
 use std::hash::{Hash, Hasher};
@@ -250,6 +250,10 @@ pub struct Context<'a> {
     /// Container size query for this context.
     container_size_query: RefCell<ContainerSizeQuery<'a>>,
 
+    /// Set when a container unit needed an axis of a `container-type: size` container
+    /// whose size is not known. Read by `font-size`.
+    pub used_unsized_container: Cell<bool>,
+
     /// Element context for the element being styled, used to resolve tree-counting functions
     /// (`sibling-index()`, `sibling-count()`) and attribute values (`attr()`).
     element_context: &'a dyn ElementContext,
@@ -263,6 +267,14 @@ impl<'a> Context<'a> {
     pub fn get_container_size_query(&self) -> ContainerSizeQueryResult {
         let mut resolved = self.container_size_query.borrow_mut();
         resolved.get()
+    }
+
+    /// Note that a container unit needed the size of an axis, and whether the nearest
+    /// container for it is one whose size is not known.
+    pub fn note_unsized_container(&self, unsized_container: bool) {
+        if unsized_container {
+            self.used_unsized_container.set(true);
+        }
     }
 
     /// Creates a suitable context for media query evaluation, in which
@@ -287,6 +299,7 @@ impl<'a> Context<'a> {
             scope: CascadeLevel::same_tree_author_normal(),
             included_cascade_flags: RuleCascadeFlags::empty(),
             container_size_query: RefCell::new(ContainerSizeQuery::none()),
+            used_unsized_container: Cell::new(false),
             element_context: &DummyElementContext {},
             tree_counting_caches: RefCell::new(&mut tree_counting_caches),
         };
@@ -329,6 +342,7 @@ impl<'a> Context<'a> {
             scope: CascadeLevel::same_tree_author_normal(),
             included_cascade_flags: RuleCascadeFlags::empty(),
             container_size_query: RefCell::new(container_size_query),
+            used_unsized_container: Cell::new(false),
             element_context,
             tree_counting_caches: RefCell::new(&mut tree_counting_caches),
         };
@@ -365,6 +379,7 @@ impl<'a> Context<'a> {
             scope: CascadeLevel::same_tree_author_normal(),
             included_cascade_flags,
             container_size_query: RefCell::new(container_size_query),
+            used_unsized_container: Cell::new(false),
             element_context,
             tree_counting_caches: RefCell::new(tree_counting_caches),
         }
@@ -393,6 +408,7 @@ impl<'a> Context<'a> {
             scope: CascadeLevel::same_tree_author_normal(),
             included_cascade_flags: RuleCascadeFlags::empty(),
             container_size_query: RefCell::new(container_size_query),
+            used_unsized_container: Cell::new(false),
             element_context,
             tree_counting_caches: RefCell::new(tree_counting_caches),
         }
@@ -420,6 +436,7 @@ impl<'a> Context<'a> {
             scope: CascadeLevel::same_tree_author_normal(),
             included_cascade_flags: RuleCascadeFlags::empty(),
             container_size_query: RefCell::new(ContainerSizeQuery::none()),
+            used_unsized_container: Cell::new(false),
             element_context: &DummyElementContext {},
             tree_counting_caches: RefCell::new(tree_counting_caches),
         }

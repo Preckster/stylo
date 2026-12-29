@@ -1026,11 +1026,24 @@ impl ToComputedValue for FontSize {
 
     #[inline]
     fn to_computed_value(&self, context: &Context) -> computed::FontSize {
-        self.to_computed_value_against(
+        context.used_unsized_container.set(false);
+        let size = self.to_computed_value_against(
             context,
             FontBaseSize::InheritedStyle,
             LineHeightBase::InheritedStyle,
-        )
+        );
+        // Layout has no size for a `container-type: size` container yet. A size from
+        // further out, or the viewport, could make the text of a small box huge, so the
+        // font size is inherited instead.
+        #[cfg(feature = "servo")]
+        if context.used_unsized_container.get() {
+            return context
+                .builder
+                .get_parent_font()
+                .slow_clone_font_size()
+                .zoom(context.builder.effective_zoom_for_inheritance);
+        }
+        size
     }
 
     #[inline]
