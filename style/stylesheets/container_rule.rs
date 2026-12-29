@@ -626,6 +626,10 @@ pub static CONTAINER_FEATURES: [QueryFeatureDescription; 6] = [
 pub struct ContainerSizeQueryResult {
     width: Option<Au>,
     height: Option<Au>,
+    /// Whether the nearest container for this axis is one of `container-type: size`
+    /// whose size is not known. The size above may still come from further out.
+    unsized_width: bool,
+    unsized_height: bool,
 }
 
 impl ContainerSizeQueryResult {
@@ -644,11 +648,15 @@ impl ContainerSizeQueryResult {
     /// Get the inline-size of the query container.
     pub fn get_container_inline_size(&self, context: &Context) -> Au {
         if context.builder.writing_mode.is_horizontal() {
+            context.note_unsized_container(self.unsized_width);
             if let Some(w) = self.width {
                 return w;
             }
-        } else if let Some(h) = self.height {
-            return h;
+        } else {
+            context.note_unsized_container(self.unsized_height);
+            if let Some(h) = self.height {
+                return h;
+            }
         }
         Self::get_logical_viewport_size(context).inline
     }
@@ -664,6 +672,7 @@ impl ContainerSizeQueryResult {
 
     /// Get the width of the query container.
     pub fn get_container_width(&self, context: &Context) -> Au {
+        context.note_unsized_container(self.unsized_width);
         if let Some(w) = self.width {
             return w;
         }
@@ -672,6 +681,7 @@ impl ContainerSizeQueryResult {
 
     /// Get the height of the query container.
     pub fn get_container_height(&self, context: &Context) -> Au {
+        context.note_unsized_container(self.unsized_height);
         if let Some(h) = self.height {
             return h;
         }
@@ -681,6 +691,13 @@ impl ContainerSizeQueryResult {
     // Merge the result of a subsequent lookup, preferring the initial result.
     fn merge(self, new_result: Self) -> Self {
         let mut result = self;
+        // Only an axis that no nearer container has answered takes over the mark.
+        if result.width.is_none() {
+            result.unsized_width |= new_result.unsized_width;
+        }
+        if result.height.is_none() {
+            result.unsized_height |= new_result.unsized_height;
+        }
         if let Some(width) = new_result.width {
             result.width.get_or_insert(width);
         }
@@ -739,17 +756,21 @@ impl<'a> ContainerSizeQuery<'a> {
             TraversalResult::Done(ContainerSizeQueryResult {
                 width: size.width,
                 height: size.height,
+                unsized_width: size.width.is_none(),
+                unsized_height: size.height.is_none(),
             })
         } else if container_type.intersects(ContainerType::INLINE_SIZE) {
             if wm.is_horizontal() {
                 TraversalResult::Done(ContainerSizeQueryResult {
                     width: size.width,
                     height: None,
+                    ..Default::default()
                 })
             } else {
                 TraversalResult::Done(ContainerSizeQueryResult {
                     width: None,
                     height: size.height,
+                    ..Default::default()
                 })
             }
         } else {
