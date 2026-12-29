@@ -1530,6 +1530,13 @@ fn on_simple_selector<C: Collector>(
         },
         Component::NonTSPseudoClass(ref pc) => {
             on_pseudo_class(pc, collector)?;
+            // Servo's `:read-only` is the absence of the `READWRITE` bit, so an element that is
+            // inserted or removed with it has no state to be found by. Inside `:has()`, leave
+            // such a compound to the other keys, as for a negation.
+            #[cfg(feature = "servo")]
+            if matches!(*pc, NonTSPseudoClass::ReadOnly) {
+                return Ok(ComponentVisitResult::IsIrrelevant);
+            }
             Ok(ComponentVisitResult::Handled(
                 TSStateForInvalidation::empty(),
             ))
