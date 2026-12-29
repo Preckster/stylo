@@ -43,6 +43,9 @@ where
     context: &'a mut StyleContext<'ctx, E>,
     rule_inclusion: RuleInclusion,
     pseudo_resolution: PseudoElementResolution,
+    /// What matching the eager pseudo-elements found out that the element's own style
+    /// must say, also for a pseudo-element that no rule matched.
+    pseudo_match_flags: ComputedValueFlags,
     _marker: ::std::marker::PhantomData<&'le E>,
 }
 
@@ -182,6 +185,7 @@ where
             context,
             rule_inclusion,
             pseudo_resolution,
+            pseudo_match_flags: ComputedValueFlags::empty(),
             _marker: ::std::marker::PhantomData,
         }
     }
@@ -295,7 +299,7 @@ where
         parent_style: Option<&ComputedValues>,
         layout_parent_style: Option<&ComputedValues>,
     ) -> ResolvedElementStyles {
-        let primary_style = self.resolve_primary_style(parent_style, layout_parent_style);
+        let mut primary_style = self.resolve_primary_style(parent_style, layout_parent_style);
 
         let mut pseudo_styles = EagerPseudoStyles::default();
 
@@ -322,6 +326,15 @@ where
                     pseudo_styles.set(&pseudo, style.0);
                 }
             })
+        }
+
+        // A `::before` that a size query keeps away has no style of its own to carry the flag.
+        let flags = primary_style.style().flags;
+        if !flags.contains(self.pseudo_match_flags) {
+            let pseudo = primary_style.style().pseudo();
+            primary_style.style.0 = primary_style
+                .style()
+                .clone_with_flags(flags | self.pseudo_match_flags, pseudo.as_ref());
         }
 
         ResolvedElementStyles {
@@ -600,6 +613,8 @@ where
             &mut applicable_declarations,
             &mut matching_context,
         );
+        self.pseudo_match_flags |= matching_context.extra_data.cascade_input_flags &
+            ComputedValueFlags::DEPENDS_ON_CONTAINER_SIZE_QUERY;
 
         if applicable_declarations.is_empty() {
             return None;

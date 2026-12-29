@@ -358,6 +358,10 @@ impl ContainerCondition {
         if self.flags.contains(FeatureFlags::STYLE) {
             invalidation_flags.insert(ComputedValueFlags::DEPENDS_ON_CONTAINER_STYLE_QUERY);
         }
+        // Also before the lookup: the answer changes when a container gets its size.
+        if !self.flags.container_axes().is_empty() {
+            invalidation_flags.insert(ComputedValueFlags::DEPENDS_ON_CONTAINER_SIZE_QUERY);
+        }
         let Some(result) = result else {
             // If we did not find the named (or any) container,
             // the query must fail to match.

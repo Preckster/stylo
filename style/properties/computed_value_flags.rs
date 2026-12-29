@@ -143,6 +143,11 @@ bitflags! {
 
         /// Whether this style uses an element-scoped `random()`.
         const USES_ELEMENT_SCOPED_RANDOM = 1 << 29;
+
+        /// Whether a size query of `@container` was asked about this element or one of its
+        /// pseudo-elements, with whatever answer. A new size of a query container concerns
+        /// only the elements with this flag and those that use container units.
+        const DEPENDS_ON_CONTAINER_SIZE_QUERY = 1 << 30;
     }
 }
 
@@ -180,6 +185,7 @@ impl ComputedValueFlags {
         Self::USES_VIEWPORT_UNITS_ON_CONTAINER_QUERIES
             | Self::CONSIDERED_NONTRIVIAL_SCOPED_STYLE
             | Self::DEPENDS_ON_CONTAINER_STYLE_QUERY
+            | Self::DEPENDS_ON_CONTAINER_SIZE_QUERY
             | Self::USES_FONT_OR_WM_RELATIVE_UNITS_ON_CONTAINER_QUERIES
     }
 
