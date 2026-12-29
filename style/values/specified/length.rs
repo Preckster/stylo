@@ -591,11 +591,14 @@ impl NoCalcLength {
             value,
             unit,
         )?;
-        // Servo resolves container units against the viewport. That is far too large
-        // for text which is meant to follow a small container, so `font-size` stays
-        // as it is without the units.
+        // Without container queries Servo resolves container units against the
+        // viewport. That is far too large for text which is meant to follow a small
+        // container, so `font-size` then stays as it is without the units.
         #[cfg(feature = "servo")]
-        if length.length_unit().is_container_relative() && sets_font_size(context) {
+        if length.length_unit().is_container_relative()
+            && sets_font_size(context)
+            && !crate::pref!("layout.css.container-queries.enabled")
+        {
             return Err(());
         }
         Ok(length)
