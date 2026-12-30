@@ -252,7 +252,9 @@ pub enum MozTheme {
 }
 
 fn svg_pointer_events_enabled(_: &ParserContext) -> bool {
-    crate::pref!("layout.css.svg-properties.enabled", gecko = true)
+    // Servo takes them too: pages set them on HTML elements, where they all mean `auto`, and a
+    // dropped `pointer-events: all` leaves the `none` of a parent in place.
+    cfg!(feature = "servo") || crate::pref!("layout.css.svg-properties.enabled", gecko = true)
 }
 
 /// The pointer-events property
