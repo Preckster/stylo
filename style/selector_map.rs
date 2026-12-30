@@ -897,9 +897,12 @@ fn specific_bucket_for<'a>(
             }
         },
         Component::NonTSPseudoClass(ref pseudo_class)
+            // All of its states must be rare: an element with any other of them would not
+            // look into the bucket.
             if pseudo_class
                 .state_flag()
-                .intersects(RARE_PSEUDO_CLASS_STATES) =>
+                .intersects(RARE_PSEUDO_CLASS_STATES) &&
+                RARE_PSEUDO_CLASS_STATES.contains(pseudo_class.state_flag()) =>
         {
             // We bucket a bunch of pseudo-classes together so we still need to do the matching to
             // figure out if the specific one is covered...

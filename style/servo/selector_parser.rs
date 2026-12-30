@@ -516,7 +516,9 @@ impl NonTSPseudoClass {
             Self::Indeterminate => ElementState::INDETERMINATE,
             Self::Invalid => ElementState::INVALID,
             Self::Link => ElementState::UNVISITED,
-            Self::Modal => ElementState::MODAL,
+            // Servo keeps the `MODAL` bit for modal dialogs only; a fullscreen element is
+            // modal too.
+            Self::Modal => ElementState::MODAL | ElementState::FULLSCREEN,
             Self::MozInert => ElementState::INERT,
             Self::MozMeterOptimum => ElementState::OPTIMUM,
             Self::MozMeterSubOptimum => ElementState::SUB_OPTIMUM,
